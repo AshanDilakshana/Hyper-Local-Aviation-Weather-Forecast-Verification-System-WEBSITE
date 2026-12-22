@@ -1,0 +1,28 @@
+# Department of Meteorology, Sri Lanka - Aviation Weather Automation System (Non-AI)
+# Core Web Framework & Server
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+python-multipart>=0.0.12
+
+# Database (PostgreSQL / Supabase + Local SQLite Fallback)
+SQLAlchemy>=2.0.35
+psycopg2-binary>=2.9.9
+
+# Scheduling & Live Data Fetching
+APScheduler>=3.10.4
+requests>=2.32.0
+python-dotenv>=1.0.1
+python-dateutil>=2.9.0
+
+# Data Processing (CSV / Excel Bulk Uploads)
+pandas>=2.2.0
+openpyxl>=3.1.5
+
+# Official Flight Briefing PDF Generation
+reportlab>=4.2.0
+pillow>=10.4.0
+
+# Authentication & Security
+bcrypt>=4.2.0
+python-jose[cryptography]>=3.3.0
