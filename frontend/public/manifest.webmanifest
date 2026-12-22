@@ -1,0 +1,26 @@
+{
+  "name": "Department of Meteorology, Sri Lanka — Aviation Weather Console",
+  "short_name": "MET Aviation",
+  "description": "Operational aviation weather observation, forecast verification, flight planning, and ICAO PDF briefing system for VCBI.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E244E",
+  "theme_color": "#0E244E",
+  "categories": ["weather", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
