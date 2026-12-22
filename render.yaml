@@ -1,0 +1,29 @@
+# Render.com Cloud Deployment Blueprint
+# Deploy directly from GitHub: New -> Blueprint -> Select this repository
+services:
+  - type: web
+    name: met-aviation-weather-system
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: USE_SQLITE
+        value: "false"
+      - key: SUPABASE_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "briefing-documents"
+      - key: METAR_API_URL
+        value: "https://aviationweather.gov/api/data/metar?ids=VCBI&format=json"
+      - key: TAF_API_URL
+        value: "https://aviationweather.gov/api/data/taf"
+      - key: WEATHER_FAX_BASE_URL
+        value: "https://aviationweather.gov/data/products/fax"
+      - key: OPEN_METEO_API_URL
+        value: "https://api.open-meteo.com/v1/forecast"
+      - key: JWT_SECRET
+        generateValue: true
