@@ -16,6 +16,7 @@ import {
   PlaneIcon
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { roleMeta } from '../../types/auth';
 
 type SidebarProps = {
@@ -57,6 +58,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { user, signOut } = useAuth();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const navigate = useNavigate();
   const visibleItems = user?.role === 'pilot' ? pilotNav : user?.role === 'admin' ? adminNav : forecasterNav;
 
@@ -79,8 +82,18 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         aria-label="Primary"
       >
         <div className="flex items-center justify-between px-6 py-5">
-          <div className="w-full relative h-32 rounded-xl overflow-hidden bg-white shadow-sm flex items-center justify-center">
-            <img src="/bia_logo.jpg" alt="Department of Meteorology Logo" className="scale-[1.98] origin-center object-contain h-full" />
+          <div
+            className={`w-full rounded-xl p-3.5 border shadow-sm flex items-center justify-center transition-colors duration-300 ${
+              isDark
+                ? 'bg-panelDeep/85 border-line/70'
+                : 'bg-[#ffffff] border-slate-200'
+            }`}
+          >
+            <img
+              src={isDark ? '/bia_logo_dark.png' : '/bia_logo_light.png'}
+              alt="Bandaranaike International Airport Logo"
+              className="h-20 w-auto object-contain"
+            />
           </div>
           <button
             type="button"

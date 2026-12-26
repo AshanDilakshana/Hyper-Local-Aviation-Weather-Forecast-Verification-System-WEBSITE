@@ -1,5 +1,6 @@
 import React from 'react';
 import { STATION } from '../../data/weather';
+import { useTheme } from '../../contexts/ThemeContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 type AuthShellProps = {
@@ -11,6 +12,9 @@ type AuthShellProps = {
 };
 
 export function AuthShell({ eyebrow, title, description, children, footer }: AuthShellProps) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
   return (
     <div className="flex min-h-screen w-full bg-canvas font-sans text-slate-200">
       <aside className="relative hidden w-[46%] shrink-0 overflow-hidden border-r border-line lg:block">
@@ -21,13 +25,21 @@ export function AuthShell({ eyebrow, title, description, children, footer }: Aut
         />
         <div className="absolute inset-0 bg-rail/80" aria-hidden="true" />
         <div className="relative flex h-full flex-col justify-between p-10">
-          <div className="flex flex-col items-start gap-0">
-            <img
-              src="/bia_logo.jpg"
-              alt="Department of Meteorology Logo"
-              className="h-48 md:h-64 object-contain scale-[1.5] origin-top-left -ml-2 -mt-4 bg-white rounded-xl"
-            />
-            <span className="flex flex-col mt-2">
+          <div className="flex flex-col items-start gap-3">
+            <div
+              className={`rounded-2xl p-5 border backdrop-blur-md transition-colors duration-300 ${
+                isDark
+                  ? 'bg-panelDeep/85 border-line/70 shadow-lg'
+                  : 'bg-[#ffffff]/95 border-slate-200 shadow-md'
+              }`}
+            >
+              <img
+                src={isDark ? '/bia_logo_dark.png' : '/bia_logo_light.png'}
+                alt="Bandaranaike International Airport Logo"
+                className="h-28 md:h-32 w-auto object-contain"
+              />
+            </div>
+            <span className="flex flex-col mt-1">
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-pale">
                 Department of Meteorology · Sri Lanka
               </span>
