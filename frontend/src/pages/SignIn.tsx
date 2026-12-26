@@ -28,8 +28,8 @@ export function SignIn() {
       setError('Please enter your Officer / Licence / Admin ID.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (!password) {
+      setError('Please enter your password.');
       return;
     }
     setError('');

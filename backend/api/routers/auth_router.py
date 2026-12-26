@@ -4,6 +4,7 @@ import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.data.database import get_db
@@ -72,7 +73,12 @@ def get_current_user(
 
 @router.post("/register", response_model=UserResponse)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.username == user_in.username).first()
+    clean_username = user_in.username.strip()
+    existing = (
+        db.query(User)
+        .filter(func.lower(User.username) == clean_username.lower())
+        .first()
+    )
     if existing:
         raise HTTPException(
             status_code=400,
@@ -98,7 +104,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         )
 
     user = User(
-        username=user_in.username,
+        username=clean_username,
         hashed_password=get_password_hash(user_in.password),
         role=user_in.role,
         name=user_in.name,
@@ -124,7 +130,12 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(login_data: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == login_data.username).first()
+    clean_username = (login_data.username or "").strip()
+    user = (
+        db.query(User)
+        .filter(func.lower(User.username) == clean_username.lower())
+        .first()
+    )
     if not user:
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
@@ -134,7 +145,7 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
     if not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
-    if user.role != login_data.role:
+    if (user.role or "").strip().lower() != (login_data.role or "").strip().lower():
         raise HTTPException(
             status_code=400, detail="User role does not match selected login role"
         )

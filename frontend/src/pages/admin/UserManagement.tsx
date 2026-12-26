@@ -235,44 +235,57 @@ export function UserManagement() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/60">
-                {filtered.map((user) => (
-                  <tr key={user.id} className="transition-colors hover:bg-slate-800/30 cursor-pointer" onClick={() => openEdit(user)}>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-sky-bright font-bold">{user.username}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-200">{user.name}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5 capitalize">
-                      <span className={`rounded px-2 py-0.5 text-xs font-semibold badge-${user.role}`}>{user.role}</span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">{user.organisation || '-'}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className={`flex items-center gap-1.5 text-xs font-semibold ${user.is_active ? 'status-active' : 'status-inactive'}`}>
-                        {user.is_active ? <ShieldCheckIcon className="h-3.5 w-3.5" /> : <ShieldAlertIcon className="h-3.5 w-3.5" />}
-                        {user.is_active ? 'Active' : 'Deactivated'}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => openEdit(user)}
-                        className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-sky-400 transition-colors"
-                        title="Edit User Details"
-                      >
-                        <Edit2Icon className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => openPasswordReset(user)}
-                        className="rounded p-1.5 text-slate-400 hover:bg-amber-900/50 hover:text-amber-400 transition-colors"
-                        title="Reset Password"
-                      >
-                        <KeyIcon className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => toggleUserStatus(user)}
-                        className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${user.is_active ? 'btn-deactivate' : 'btn-activate'}`}
-                      >
-                        {user.is_active ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((user) => {
+                  const isAdmin = user.role?.toLowerCase() === 'admin';
+                  return (
+                    <tr
+                      key={user.id}
+                      className={`transition-colors hover:bg-slate-800/30 ${isAdmin ? '' : 'cursor-pointer'}`}
+                      onClick={isAdmin ? undefined : () => openEdit(user)}
+                    >
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-sky-bright font-bold">{user.username}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-200">{user.name}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 capitalize">
+                        <span className={`rounded px-2 py-0.5 text-xs font-semibold badge-${user.role}`}>{user.role}</span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">{user.organisation || '-'}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${user.is_active ? 'status-active' : 'status-inactive'}`}>
+                          {user.is_active ? <ShieldCheckIcon className="h-3.5 w-3.5" /> : <ShieldAlertIcon className="h-3.5 w-3.5" />}
+                          {user.is_active ? 'Active' : 'Deactivated'}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
+                        {!isAdmin ? (
+                          <>
+                            <button
+                              onClick={() => openEdit(user)}
+                              className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-sky-400 transition-colors"
+                              title="Edit User Details"
+                            >
+                              <Edit2Icon className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => openPasswordReset(user)}
+                              className="rounded p-1.5 text-slate-400 hover:bg-amber-900/50 hover:text-amber-400 transition-colors"
+                              title="Reset Password"
+                            >
+                              <KeyIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => toggleUserStatus(user)}
+                              className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${user.is_active ? 'btn-deactivate' : 'btn-activate'}`}
+                            >
+                              {user.is_active ? 'Deactivate' : 'Activate'}
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-slate-500">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
