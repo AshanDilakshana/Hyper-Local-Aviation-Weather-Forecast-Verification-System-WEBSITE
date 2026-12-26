@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme } from '../../contexts/ThemeContext';
 
 export interface MetarCardProps {
   timeUtc: string;
@@ -27,20 +28,10 @@ export function MetarCard({
   rawMetar,
   lastUpdatedText
 }: MetarCardProps) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
   const vis = visibility ?? 0;
-  const flightCategory = vis >= 8000 ? 'VFR' : vis >= 5000 ? 'MVFR' : 'IFR';
-  const flightCategoryColor =
-    flightCategory === 'VFR'
-      ? 'text-green-700'
-      : flightCategory === 'MVFR'
-        ? 'text-amber-600'
-        : 'text-red-700';
-  const flightCategoryIndicator =
-    flightCategory === 'VFR'
-      ? 'bg-green-700'
-      : flightCategory === 'MVFR'
-        ? 'bg-amber-600'
-        : 'bg-red-700';
 
   const formatVisibility = (v: number) => {
     if (v == null) return '--';
@@ -66,68 +57,77 @@ export function MetarCard({
     rawMetar ||
     `METAR VCBI ${safeDate.getDate().toString().padStart(2, '0')}${formattedTime}Z ${formattedWindDir}${formattedWindSpeed}KT ${vis >= 9999 ? '9999' : visibility ?? 'CAVOK'} ${clouds !== 'N/A' && clouds !== 'None' && clouds ? clouds : 'CAVOK'} ${formattedTemp}/${formattedDew} Q${formattedQnh} NOSIG`;
 
+  const bgImage = isDark ? '/aviation_runway_clouds.jpg' : '/aviation_runway_daylight.jpg';
+
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-slate-800 text-white shadow-lg border border-slate-700">
+    <div className="relative overflow-hidden rounded-2xl bg-panel shadow-lg border border-line">
       <div
-        className="absolute inset-0 z-0 bg-cover bg-center opacity-60"
-        style={{ backgroundImage: 'url(/aviation_runway_clouds.jpg)' }}
+        className="absolute inset-0 z-0 bg-cover bg-center opacity-60 transition-all duration-500"
+        style={{ backgroundImage: `url(${bgImage})` }}
       />
-      <div className="absolute inset-0 z-0 bg-gradient-to-t from-slate-900/90 via-slate-800/60 to-slate-800/40" />
+      <div
+        className={`absolute inset-0 z-0 transition-colors duration-500 ${
+          isDark
+            ? 'bg-gradient-to-t from-[#020617]/95 via-[#0a1b3d]/80 to-[#0e244e]/60'
+            : 'bg-gradient-to-t from-slate-900/85 via-slate-900/55 to-slate-900/35'
+        }`}
+      />
 
       <div className="relative z-10 p-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <p className="text-yellow-500 font-semibold text-sm mb-1 tracking-wide">
+            <p className="text-yellow-400 font-semibold text-sm mb-1 tracking-wide">
               VCBI · Katunayake · RWY 04/22
             </p>
-            <h2 className="text-3xl md:text-4xl font-bold mb-2 text-white">Bandaranaike International</h2>
-            <p className="text-slate-300 text-sm">
+            <h2
+              style={{ color: '#ffffff' }}
+              className="text-3xl md:text-4xl font-bold mb-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
+            >
+              Bandaranaike International
+            </h2>
+            <p style={{ color: '#e2e8f0' }} className="text-sm">
               {dateStr} · METAR {formattedTime}Z · received {lastUpdatedText}
             </p>
           </div>
-
-          <div className="bg-white rounded-xl p-3 flex items-center gap-3 shadow-sm">
-            <div className={`w-1.5 h-12 rounded-full ${flightCategoryIndicator}`} />
-            <div className="pr-4">
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-wider mb-0.5">Flight category now</p>
-              <p className={`text-2xl font-bold ${flightCategoryColor}`}>{flightCategory}</p>
-            </div>
-          </div>
         </div>
 
-        <div className="mt-8 bg-slate-50/95 backdrop-blur-sm rounded-xl p-5 text-slate-900 shadow-inner">
+        <div className="mt-8 rounded-xl p-5 backdrop-blur-md bg-panel/95 border border-line shadow-lg transition-colors duration-300">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-6">
             <div>
-              <p className="text-slate-500 text-sm font-medium mb-1">Wind</p>
-              <p className="text-xl font-bold">
+              <p className="text-sm font-medium mb-1 text-slate-400">Wind</p>
+              <p className="text-xl font-bold text-white">
                 {windDir != null ? `${windDir}°` : 'VRB'} {windSpeed != null ? `${windSpeed} kt` : '--'}
               </p>
             </div>
             <div>
-              <p className="text-slate-500 text-sm font-medium mb-1">Visibility</p>
-              <p className="text-xl font-bold">{formatVisibility(visibility)}</p>
+              <p className="text-sm font-medium mb-1 text-slate-400">Visibility</p>
+              <p className="text-xl font-bold text-white">{formatVisibility(visibility)}</p>
             </div>
             <div>
-              <p className="text-slate-500 text-sm font-medium mb-1">Ceiling / Clouds</p>
-              <p className="text-xl font-bold">{clouds === 'N/A' || !clouds ? 'None' : clouds.split(' ')[0]}</p>
+              <p className="text-sm font-medium mb-1 text-slate-400">Ceiling / Clouds</p>
+              <p className="text-xl font-bold text-white">
+                {clouds === 'N/A' || !clouds ? 'None' : clouds.split(' ')[0]}
+              </p>
               {clouds && clouds !== 'N/A' && clouds.split(' ').length > 1 && (
-                <p className="text-xs text-slate-500 font-mono mt-1">{clouds.split(' ').slice(1).join(' ')}</p>
+                <p className="text-xs font-mono mt-1 text-slate-400">
+                  {clouds.split(' ').slice(1).join(' ')}
+                </p>
               )}
             </div>
             <div>
-              <p className="text-slate-500 text-sm font-medium mb-1">QNH</p>
-              <p className="text-xl font-bold">{qnh != null ? `${qnh} hPa` : '--'}</p>
+              <p className="text-sm font-medium mb-1 text-slate-400">QNH</p>
+              <p className="text-xl font-bold text-white">{qnh != null ? `${qnh} hPa` : '--'}</p>
             </div>
             <div>
-              <p className="text-slate-500 text-sm font-medium mb-1">Temp / Dew</p>
-              <p className="text-xl font-bold">
+              <p className="text-sm font-medium mb-1 text-slate-400">Temp / Dew</p>
+              <p className="text-xl font-bold text-white">
                 {temp != null ? `${temp}°` : '--'} / {dew != null ? `${dew}°` : '--'}
               </p>
             </div>
           </div>
 
-          <div className="bg-slate-200/60 rounded-lg p-3">
-            <p className="text-slate-700 font-mono text-sm tracking-wide overflow-x-auto whitespace-nowrap">
+          <div className="rounded-lg p-3 bg-inset border border-line transition-colors">
+            <p className="font-mono text-sm tracking-wide overflow-x-auto whitespace-nowrap text-slate-200">
               {generatedMetar}
             </p>
           </div>

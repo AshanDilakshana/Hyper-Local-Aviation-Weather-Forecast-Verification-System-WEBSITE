@@ -15,7 +15,6 @@ import { MetricCard } from '../components/ui/MetricCard';
 import { ObservationTable } from '../components/ui/ObservationTable';
 import { Panel } from '../components/ui/Panel';
 import { VerificationForm } from '../components/forecast/VerificationForm';
-import { Modal } from '../components/ui/Modal';
 import { useTheme } from '../contexts/ThemeContext';
 
 const formatAviationTime = (dateNum: number, timeStr: string) => {
@@ -48,7 +47,6 @@ export function WeatherForecasting() {
   const [obsDuration, setObsDuration] = useState<6 | 12>(6);
   const [editData, setEditData] = useState<any>(null);
   const [prefillMetar, setPrefillMetar] = useState<any>(null);
-  const [isDensityModalOpen, setIsDensityModalOpen] = useState(false);
 
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -270,7 +268,7 @@ export function WeatherForecasting() {
         </div>
       </motion.section>
 
-      {/* Deterministic Aviation Physics & Runway Analysis (Non-AI) */}
+      {/* Deterministic Aviation Physics & Runway Analysis (Non-AI) — Commented out
       <motion.section
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -303,7 +301,7 @@ export function WeatherForecasting() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Runway Headwind / Crosswind Card */}
+          -- Runway Headwind / Crosswind Card --
           <article className="flex flex-col justify-between rounded-2xl border border-line/60 bg-panelDeep/80 p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -350,51 +348,76 @@ export function WeatherForecasting() {
             </div>
           </article>
 
-          {/* Density Altitude & VCBI Classification Card */}
-          <button
-            type="button"
-            onClick={() => setIsDensityModalOpen(true)}
-            className="rounded-2xl border border-accent/40 bg-gradient-to-r from-panel/90 via-panelDeep/95 to-panel/90 p-5 text-left transition-all hover:border-accent group flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent shadow-lg"
-          >
+          -- Density Altitude & Performance Card --
+          <article className="flex flex-col justify-between rounded-2xl border border-accent/40 bg-gradient-to-r from-panel/90 via-panelDeep/95 to-panel/90 p-5 shadow-lg">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0">
                   <GaugeIcon className="h-4 w-4 text-accent" />
                 </div>
-                <h3 className="text-xs font-bold text-white group-hover:text-accent-pale transition-colors uppercase tracking-wider">
-                  Density Altitude &amp; Classification
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  Density Altitude &amp; Performance
                 </h3>
               </div>
-              <ArrowRightIcon className="h-4 w-4 text-slate-500 group-hover:text-accent group-hover:translate-x-0.5 transition-all" />
+              <span
+                className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+                  physicsData?.density_altitude?.classification === 'HIGH'
+                    ? 'text-rose-400 bg-rose-500/10 border-rose-500/30'
+                    : physicsData?.density_altitude?.classification === 'ELEVATED'
+                      ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
+                      : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                }`}
+              >
+                {physicsData?.density_altitude?.classification ?? '--'}
+              </span>
             </div>
 
-            <div className="mt-2 grid grid-cols-2 gap-4">
+            <div className="mt-4 grid grid-cols-2 gap-4">
               <div className="flex flex-col">
-                <p className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black tracking-tight text-white tabular-nums">
-                    {physicsData?.density_altitude?.density_altitude_ft !== undefined
-                      ? Number(physicsData.density_altitude.density_altitude_ft).toFixed(0)
-                      : '--'}
-                  </span>
+                <span className="text-xs font-medium text-slate-400 mb-1">Density Altitude</span>
+                <span className="text-2xl font-black tracking-tight text-white tabular-nums">
+                  {physicsData?.density_altitude?.density_altitude_ft !== undefined
+                    ? Number(physicsData.density_altitude.density_altitude_ft).toFixed(0)
+                    : '--'}{' '}
                   <span className="text-xs font-semibold text-slate-400">ft</span>
-                </p>
-                <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Density Altitude</p>
+                </span>
               </div>
               <div className="flex flex-col">
-                <p className={`text-xl font-black tracking-wide uppercase truncate ${daClassColor}`}>
-                  {physicsData?.density_altitude?.classification ?? '--'}
-                </p>
-                <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">VCBI Status</p>
+                <span className="text-xs font-medium text-slate-400 mb-1">Pressure Altitude</span>
+                <span className="text-2xl font-black tracking-tight text-white tabular-nums">
+                  {physicsData?.density_altitude?.pressure_altitude_ft !== undefined
+                    ? Number(physicsData.density_altitude.pressure_altitude_ft).toFixed(0)
+                    : '--'}{' '}
+                  <span className="text-xs font-semibold text-slate-400">ft</span>
+                </span>
               </div>
             </div>
 
-            <div className="mt-3 pt-2.5 border-t border-line/40 flex items-center justify-between text-[11px] text-slate-400">
-              <span>Click for ISA deviation &amp; performance</span>
-              <span className="text-accent font-semibold">Details &rarr;</span>
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-300 bg-ink/50 rounded-lg px-3 py-2 border border-line/50">
+              <span>
+                ISA Temp:{' '}
+                <strong className="text-white tabular-nums">
+                  {physicsData?.density_altitude?.isa_temperature_c !== undefined
+                    ? `${Number(physicsData.density_altitude.isa_temperature_c).toFixed(1)}°C`
+                    : '--'}
+                </strong>
+              </span>
+              <span>
+                ISA Dev:{' '}
+                <strong className={`tabular-nums ${daClassColor}`}>
+                  {physicsData?.density_altitude?.isa_deviation_c !== undefined
+                    ? `${Number(physicsData.density_altitude.isa_deviation_c) >= 0 ? '+' : ''}${Number(physicsData.density_altitude.isa_deviation_c).toFixed(1)}°C`
+                    : '--'}
+                </strong>
+              </span>
             </div>
-          </button>
 
-          {/* Thermodynamics & Dewpoint Spread Card */}
+            <div className="mt-3 pt-2.5 border-t border-line/40 text-[11px] text-slate-400 leading-relaxed">
+              {physicsData?.density_altitude?.performance_impact ?? 'Standard performance expected.'}
+            </div>
+          </article>
+
+          -- Thermodynamics & Dewpoint Spread Card --
           <article className="flex flex-col justify-between rounded-2xl border border-line/60 bg-panelDeep/80 p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -435,6 +458,7 @@ export function WeatherForecasting() {
           </article>
         </div>
       </motion.section>
+      */}
 
       {/* Duty Meteorologist Forecast Entry & Verification */}
       <section className="flex flex-col gap-4">
@@ -559,71 +583,6 @@ export function WeatherForecasting() {
           />
         </div>
       </Panel>
-
-      <Modal
-        isOpen={isDensityModalOpen}
-        onClose={() => setIsDensityModalOpen(false)}
-        title="VCBI Density Altitude & Performance Analysis"
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">Density Altitude</p>
-              <p className="text-lg font-bold text-white">
-                {physicsData?.density_altitude?.density_altitude_ft !== undefined
-                  ? `${Number(physicsData.density_altitude.density_altitude_ft).toFixed(0)} ft`
-                  : '--'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">VCBI Classification</p>
-              <p className={`text-lg font-bold uppercase ${daClassColor}`}>
-                {physicsData?.density_altitude?.classification ?? '--'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">Pressure Altitude</p>
-              <p className="text-lg font-bold text-white">
-                {physicsData?.density_altitude?.pressure_altitude_ft !== undefined
-                  ? `${Number(physicsData.density_altitude.pressure_altitude_ft).toFixed(0)} ft`
-                  : '--'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">ISA Temperature</p>
-              <p className="text-lg font-bold text-white">
-                {physicsData?.density_altitude?.isa_temperature_c !== undefined
-                  ? `${Number(physicsData.density_altitude.isa_temperature_c).toFixed(1)} °C`
-                  : '--'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">Observed Temp / ISA Dev</p>
-              <p className="text-lg font-bold text-white">
-                {physicsData?.density_altitude?.temperature_c != null
-                  ? `${physicsData.density_altitude.temperature_c}°C (ISA+${physicsData.density_altitude.isa_deviation_c}°C)`
-                  : '--'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-ink border border-line p-3">
-              <p className="text-xs text-slate-400 mb-1">Observed QNH</p>
-              <p className="text-lg font-bold text-white">
-                {physicsData?.density_altitude?.qnh_hpa != null
-                  ? `${physicsData.density_altitude.qnh_hpa} hPa`
-                  : '--'}
-              </p>
-            </div>
-          </div>
-          {physicsData?.density_altitude?.performance_impact && (
-            <div className="rounded-lg bg-ink/50 border border-line p-3 mt-2">
-              <p className="text-xs text-slate-400 mb-1">Aviation Performance Impact</p>
-              <p className="text-sm text-slate-300">
-                {physicsData.density_altitude.performance_impact}
-              </p>
-            </div>
-          )}
-        </div>
-      </Modal>
     </motion.div>
   );
 }
