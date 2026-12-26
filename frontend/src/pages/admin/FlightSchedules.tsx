@@ -10,8 +10,12 @@ import {
   XIcon,
   CheckIcon,
   SearchIcon,
-  AlertTriangleIcon
+  AlertTriangleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon
 } from 'lucide-react';
+
+const PAGE_SIZE = 10;
 
 interface FlightSchedule {
   id: number;
@@ -63,6 +67,7 @@ export function FlightSchedules() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -108,7 +113,7 @@ export function FlightSchedules() {
       const aHas = a.flight ? 1 : 0;
       const bHas = b.flight ? 1 : 0;
       if (aHas !== bHas) return bHas - aHas;
-      return (a.departure_time_local || 'zz').localeCompare(b.departure_time_local || 'zz');
+      return a.id - b.id;
     });
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -122,6 +127,36 @@ export function FlightSchedules() {
     }
     return list;
   }, [flights, search]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedAndFiltered.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedFlights = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return sortedAndFiltered.slice(start, start + PAGE_SIZE);
+  }, [sortedAndFiltered, safePage]);
+
+  const startIdx = sortedAndFiltered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endIdx = Math.min(safePage * PAGE_SIZE, sortedAndFiltered.length);
+
+  const pageNumbers = useMemo(() => {
+    const pages: (number | 'ellipsis')[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (safePage > 3) pages.push('ellipsis');
+      const start = Math.max(2, safePage - 1);
+      const end = Math.min(totalPages - 1, safePage + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (safePage < totalPages - 2) pages.push('ellipsis');
+      pages.push(totalPages);
+    }
+    return pages;
+  }, [safePage, totalPages]);
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -239,7 +274,8 @@ export function FlightSchedules() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Showing {sortedAndFiltered.length} of {flights.length} flights
+        Showing {startIdx}–{endIdx} of {sortedAndFiltered.length} flights
+        {sortedAndFiltered.length !== flights.length ? ` (filtered from ${flights.length})` : ''}
       </p>
 
       <section className="rounded-xl border border-line bg-panel p-5">
@@ -250,61 +286,112 @@ export function FlightSchedules() {
             {flights.length === 0 ? 'No flights found. Add some manually or bulk upload.' : 'No flights match your search.'}
           </p>
         ) : (
-          <div className="overflow-x-auto max-h-[65vh] overflow-y-auto rounded-lg border border-line/50">
-            <table className="w-full border-separate border-spacing-0 text-left text-sm text-slate-300">
-              <thead>
-                <tr>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">ID</th>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Flight No</th>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Departure Time</th>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Destination</th>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Duration (Mins)</th>
-                  <th className="sticky top-0 z-10 bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedAndFiltered.map((flight) => (
-                  <tr key={flight.id} className={`transition-colors hover:bg-slate-800/30 ${!flight.flight ? 'opacity-40' : ''}`}>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-xs text-slate-500">{flight.id}</td>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 font-mono text-sky-bright font-bold">
-                      {flight.flight || <span className="text-slate-600 italic">empty</span>}
-                    </td>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 font-medium text-slate-200">
-                      {flight.departure_time_local ? `${flight.departure_time_local} Local` : <span className="text-slate-600">-</span>}
-                    </td>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5">
-                      {flight.destination ? (
-                        <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300 border border-slate-700">
-                          {flight.destination}
-                        </span>
-                      ) : (
-                        <span className="text-slate-600">-</span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-slate-300">
-                      {flight.time_period_mins != null ? `${flight.time_period_mins} mins` : '-'}
-                    </td>
-                    <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-right space-x-2">
-                      <button
-                        onClick={() => openModal(flight)}
-                        className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-sky-400 transition-colors"
-                        title="Edit Flight"
-                      >
-                        <Edit2Icon className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(flight.id)}
-                        className="rounded p-1.5 text-slate-400 hover:bg-rose-900/50 hover:text-rose-400 transition-colors"
-                        title="Delete Flight"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                    </td>
+          <>
+            <div className="overflow-x-auto rounded-lg border border-line/50">
+              <table className="w-full border-separate border-spacing-0 text-left text-sm text-slate-300">
+                <thead>
+                  <tr>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">ID</th>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Flight No</th>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Departure Time</th>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Destination</th>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Duration (Mins)</th>
+                    <th className="bg-panel border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginatedFlights.map((flight) => (
+                    <tr key={flight.id} className={`transition-colors hover:bg-slate-800/30 ${!flight.flight ? 'opacity-40' : ''}`}>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-xs text-slate-500">{flight.id}</td>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 font-mono text-sky-bright font-bold">
+                        {flight.flight || <span className="text-slate-600 italic">empty</span>}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 font-medium text-slate-200">
+                        {flight.departure_time_local ? `${flight.departure_time_local} Local` : <span className="text-slate-600">-</span>}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5">
+                        {flight.destination ? (
+                          <span className="rounded px-2 py-0.5 text-xs font-mono font-semibold bg-sky-100 text-sky-700 border border-sky-300 dark:bg-slate-800 dark:text-sky-300 dark:border-slate-700">
+                            {flight.destination}
+                          </span>
+                        ) : (
+                          <span className="text-slate-600">-</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-slate-300">
+                        {flight.time_period_mins != null ? `${flight.time_period_mins} mins` : '-'}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 text-right space-x-2">
+                        <button
+                          onClick={() => openModal(flight)}
+                          className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-sky-400 transition-colors"
+                          title="Edit Flight"
+                        >
+                          <Edit2Icon className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(flight.id)}
+                          className="rounded p-1.5 text-slate-400 hover:bg-rose-900/50 hover:text-rose-400 transition-colors"
+                          title="Delete Flight"
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-line/60 pt-4">
+                <p className="text-xs text-slate-400">
+                  Page <span className="font-semibold text-white">{safePage}</span> of{' '}
+                  <span className="font-semibold text-white">{totalPages}</span>
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage === 1}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-ink px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeftIcon className="h-3.5 w-3.5" />
+                    Previous
+                  </button>
+                  {pageNumbers.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-slate-500">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCurrentPage(item)}
+                        className={`min-w-[30px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                          item === safePage
+                            ? 'bg-accent text-slate-900'
+                            : 'border border-line bg-ink text-slate-300 hover:border-accent hover:text-white'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage === totalPages}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-ink px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next
+                    <ChevronRightIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 

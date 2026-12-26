@@ -174,7 +174,7 @@ def reset_user_password(
 def get_flights(db: Session = Depends(get_db)):
     return (
         db.query(FlightTimeAndFlights)
-        .order_by(FlightTimeAndFlights.id.desc())
+        .order_by(FlightTimeAndFlights.id.asc())
         .all()
     )
 
@@ -324,7 +324,7 @@ async def bulk_upload_flights(
 def get_routes(db: Session = Depends(get_db)):
     return (
         db.query(RouteAlternatives)
-        .order_by(RouteAlternatives.region_name)
+        .order_by(RouteAlternatives.id.asc())
         .all()
     )
 

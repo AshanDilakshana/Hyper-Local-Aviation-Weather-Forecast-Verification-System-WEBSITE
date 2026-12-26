@@ -26,10 +26,22 @@ def _create_sqlite_engine():
     )
 
 
+def _normalize_pg_url(url: str) -> str:
+    """Ensure SQLAlchemy 2.1+ uses installed psycopg2 driver when plain postgresql:// is given."""
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        try:
+            import psycopg  # noqa: F401
+        except ImportError:
+            url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
 if SUPABASE_DATABASE_URL and not USE_SQLITE:
     try:
         pg_engine = create_engine(
-            SUPABASE_DATABASE_URL,
+            _normalize_pg_url(SUPABASE_DATABASE_URL),
             pool_size=5,
             max_overflow=5,
             pool_timeout=10,
