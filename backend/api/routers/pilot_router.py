@@ -1163,10 +1163,34 @@ def get_flight_plans(pilot_reference: str, db: Session = Depends(get_db)):
     )
 
 
+def _slst_hm_to_utc_hm(hm: str) -> str:
+    """Convert Sri Lanka Standard Time (UTC+05:30) HH:MM to UTC HH:MM."""
+    if not hm or ":" not in hm:
+        return hm
+    try:
+        parts = hm.strip().split(":")
+        total_mins = (int(parts[0]) * 60 + int(parts[1]) - 330) % 1440
+        return f"{total_mins // 60:02d}:{total_mins % 60:02d}"
+    except Exception:
+        return hm
+
+
+def _utc_hm_to_slst_hm(hm: str) -> str:
+    """Convert UTC HH:MM to Sri Lanka Standard Time (UTC+05:30) HH:MM."""
+    if not hm or ":" not in hm:
+        return hm
+    try:
+        parts = hm.strip().split(":")
+        total_mins = (int(parts[0]) * 60 + int(parts[1]) + 330) % 1440
+        return f"{total_mins // 60:02d}:{total_mins % 60:02d}"
+    except Exception:
+        return hm
+
+
 @router.get("/next-flight")
 def get_next_flight(db: Session = Depends(get_db)):
-    now_local = datetime.utcnow() + timedelta(hours=5, minutes=30)
-    current_hm = now_local.strftime("%H:%M")
+    now_utc = datetime.utcnow()
+    current_utc_hm = now_utc.strftime("%H:%M")
 
     flights = (
         db.query(FlightTimeAndFlights)
@@ -1174,32 +1198,30 @@ def get_next_flight(db: Session = Depends(get_db)):
         .all()
     )
 
-    upcoming_flights = [
-        f
-        for f in flights
-        if f.departure_time_local
-        and ":" in f.departure_time_local
-        and f.departure_time_local >= current_hm
-    ]
+    valid_with_utc = []
+    for f in flights:
+        if f.departure_time_local and ":" in f.departure_time_local:
+            utc_hm = _slst_hm_to_utc_hm(f.departure_time_local)
+            valid_with_utc.append((utc_hm, f))
 
-    if upcoming_flights:
-        upcoming_flights.sort(key=lambda x: x.departure_time_local)
-        next_flight = upcoming_flights[0]
+    if not valid_with_utc:
+        return {}
+
+    upcoming = [(u, f) for (u, f) in valid_with_utc if u >= current_utc_hm]
+    if upcoming:
+        upcoming.sort(key=lambda x: x[0])
+        next_utc_hm, next_flight = upcoming[0]
+        dep_date_utc = now_utc.strftime("%Y-%m-%d")
     else:
-        valid_flights = [
-            f
-            for f in flights
-            if f.departure_time_local and ":" in f.departure_time_local
-        ]
-        if valid_flights:
-            valid_flights.sort(key=lambda x: x.departure_time_local)
-            next_flight = valid_flights[0]
-        else:
-            return {}
+        valid_with_utc.sort(key=lambda x: x[0])
+        next_utc_hm, next_flight = valid_with_utc[0]
+        dep_date_utc = (now_utc + timedelta(days=1)).strftime("%Y-%m-%d")
 
     return {
         "flight_no": next_flight.flight,
         "destination": next_flight.destination,
+        "departure_date_utc": dep_date_utc,
+        "departure_time_utc": next_utc_hm,
         "departure_time_local": next_flight.departure_time_local,
         "duration_mins": next_flight.time_period_mins,
     }
@@ -1219,6 +1241,7 @@ def get_flight_info_by_dest(destination: str, db: Session = Depends(get_db)):
     if flight:
         return {
             "flight_no": flight.flight,
+            "departure_time_utc": _slst_hm_to_utc_hm(flight.departure_time_local or ""),
             "departure_time_local": flight.departure_time_local,
             "duration_mins": flight.time_period_mins,
         }
@@ -1226,19 +1249,25 @@ def get_flight_info_by_dest(destination: str, db: Session = Depends(get_db)):
 
 
 @router.get("/flight-info-by-time")
-def get_flight_info_by_time(time_local: str, db: Session = Depends(get_db)):
-    if not time_local:
+def get_flight_info_by_time(
+    time_utc: Optional[str] = None,
+    time_local: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    lookup_local = _utc_hm_to_slst_hm(time_utc) if time_utc else time_local
+    if not lookup_local:
         return {}
 
     flight = (
         db.query(FlightTimeAndFlights)
-        .filter(FlightTimeAndFlights.departure_time_local == time_local)
+        .filter(FlightTimeAndFlights.departure_time_local == lookup_local)
         .first()
     )
     if flight:
         return {
             "flight_no": flight.flight,
             "destination": flight.destination,
+            "departure_time_utc": _slst_hm_to_utc_hm(flight.departure_time_local or ""),
             "departure_time_local": flight.departure_time_local,
             "duration_mins": flight.time_period_mins,
         }

@@ -148,7 +148,14 @@ export function AdminDashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-slate-200 truncate">{log.message}</p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        {log.component} — {new Date(log.timestamp_utc).toLocaleString()}
+                        {log.component} — {(() => {
+                          const raw = String(log.timestamp_utc || '');
+                          const iso = raw.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}Z`;
+                          const d = new Date(iso);
+                          return isNaN(d.getTime())
+                            ? raw
+                            : `${d.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })} UTC`;
+                        })()}
                       </p>
                     </div>
                   </div>

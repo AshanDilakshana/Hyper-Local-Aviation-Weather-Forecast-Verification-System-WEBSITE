@@ -61,8 +61,11 @@ export function FlightPlanning() {
         if (res.data && res.data.flight_no) {
           setFlightNo(res.data.flight_no);
           setDestination(res.data.destination);
-          if (res.data.departure_time_local) {
-            setDepartureTime(res.data.departure_time_local);
+          if (res.data.departure_date_utc) {
+            setDepartureDate(res.data.departure_date_utc);
+          }
+          if (res.data.departure_time_utc) {
+            setDepartureTime(res.data.departure_time_utc);
           }
           if (res.data.duration_mins) {
             const h = Math.floor(res.data.duration_mins / 60);
@@ -107,7 +110,7 @@ export function FlightPlanning() {
   useEffect(() => {
     if (departureTime && departureTime.length === 5) {
       axios
-        .get(`${API_BASE}/pilot/flight-info-by-time?time_local=${encodeURIComponent(departureTime)}`)
+        .get(`${API_BASE}/pilot/flight-info-by-time?time_utc=${encodeURIComponent(departureTime)}`)
         .then((res) => {
           if (res.data && res.data.flight_no) {
             setFlightNo(res.data.flight_no);
@@ -247,8 +250,8 @@ export function FlightPlanning() {
   return (
     <div className="w-full space-y-6 relative">
       <PageHeading
-        eyebrow="Pilot operations"
-        title="Flight Planning Request"
+        eyebrow={user?.role === 'forecaster' ? 'Forecaster operations' : 'Pilot operations'}
+        title={user?.role === 'forecaster' ? 'Create Flight Briefing' : 'Flight Planning Request'}
         description="Generate an official ICAO-aligned Department of Meteorology pre-flight weather briefing package."
       />
 

@@ -17,6 +17,16 @@ import {
 
 const PAGE_SIZE = 10;
 
+function slstToUtc(hm: string | null): string {
+  if (!hm || !hm.includes(':')) return '-';
+  const [hStr, mStr] = hm.split(':');
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (isNaN(h) || isNaN(m)) return hm;
+  const total = ((h * 60 + m - 330) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 interface FlightSchedule {
   id: number;
   flight: string | null;
@@ -307,7 +317,14 @@ export function FlightSchedules() {
                         {flight.flight || <span className="text-slate-600 italic">empty</span>}
                       </td>
                       <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5 font-medium text-slate-200">
-                        {flight.departure_time_local ? `${flight.departure_time_local} Local` : <span className="text-slate-600">-</span>}
+                        {flight.departure_time_local ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-white">{slstToUtc(flight.departure_time_local)} UTC</span>
+                            <span className="text-xs text-slate-500">({flight.departure_time_local} SLST)</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-600">-</span>
+                        )}
                       </td>
                       <td className="whitespace-nowrap border-b border-line/40 px-4 py-3.5">
                         {flight.destination ? (

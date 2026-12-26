@@ -113,7 +113,18 @@ export function PilotDashboard() {
             <>
               <StatCard icon="route" label="Flight Route" value={`${lastPlan.departure} → ${lastPlan.destination}`} />
               <StatCard icon="aircraft" label="Flight Number" value={lastPlan.flight_no} />
-              <StatCard icon="terminal" label="Departure Time" value={new Date(lastPlan.departure_time).toLocaleString()} />
+              <StatCard
+                icon="terminal"
+                label="Departure Time (UTC)"
+                value={(() => {
+                  const raw = String(lastPlan.departure_time || '');
+                  const iso = raw.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}Z`;
+                  const d = new Date(iso);
+                  return isNaN(d.getTime())
+                    ? raw
+                    : `${d.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} UTC`;
+                })()}
+              />
               <StatCard icon="duration" label="Duration" value={`${Math.floor(lastPlan.duration_mins / 60)}h ${lastPlan.duration_mins % 60}m`} />
             </>
           ) : (

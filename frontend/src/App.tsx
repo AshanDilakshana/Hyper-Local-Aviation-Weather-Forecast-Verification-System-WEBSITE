@@ -54,6 +54,13 @@ export function App() {
                   </RequireAuth>
                 } />
               <Route
+                path="/create-flight"
+                element={
+                  <RequireAuth allow={['forecaster']}>
+                    <FlightPlanning />
+                  </RequireAuth>
+                } />
+              <Route
                 path="/maps"
                 element={
                   <RequireAuth allow={['forecaster']}>

@@ -137,7 +137,16 @@ export function SystemLogs() {
                     <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-500">
                       <span className="font-mono">{log.component}</span>
                       <span>•</span>
-                      <span>{new Date(log.timestamp_utc).toLocaleString()}</span>
+                      <span>
+                        {(() => {
+                          const raw = String(log.timestamp_utc || '');
+                          const iso = raw.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}Z`;
+                          const d = new Date(iso);
+                          return isNaN(d.getTime())
+                            ? raw
+                            : `${d.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })} UTC`;
+                        })()}
+                      </span>
                     </div>
                     {log.details && (
                       <pre className="mt-2 rounded bg-slate-900 p-2 text-[11px] text-slate-400 overflow-x-auto border border-line/30">

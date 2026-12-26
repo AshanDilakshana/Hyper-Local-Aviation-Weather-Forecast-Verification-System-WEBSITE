@@ -31,14 +31,19 @@ export function RecentFlightPlans() {
   }, [user]);
 
   const formatDateTime = (dateString: string) => {
-    const d = new Date(dateString);
-    return d.toLocaleString('en-GB', {
+    const raw = String(dateString || '');
+    const iso = raw.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}Z`;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return raw;
+    return `${d.toLocaleString('en-GB', {
+      timeZone: 'UTC',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
-    });
+      minute: '2-digit',
+      hour12: false
+    })} UTC`;
   };
 
   return (
@@ -63,10 +68,10 @@ export function RecentFlightPlans() {
             <table className="w-full text-left text-sm text-slate-300">
               <thead className="border-b border-line bg-panel text-xs uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Created At</th>
+                  <th className="px-4 py-3 font-semibold">Created At (UTC)</th>
                   <th className="px-4 py-3 font-semibold">Route</th>
                   <th className="px-4 py-3 font-semibold">Flight No</th>
-                  <th className="px-4 py-3 font-semibold">Dep Time</th>
+                  <th className="px-4 py-3 font-semibold">Dep Time (UTC)</th>
                   <th className="px-4 py-3 font-semibold">Duration (Mins)</th>
                 </tr>
               </thead>
