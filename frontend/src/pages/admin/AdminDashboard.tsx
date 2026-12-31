@@ -10,12 +10,14 @@ import {
   ActivityIcon,
   ShieldCheckIcon,
   ShieldAlertIcon,
+  ClockIcon,
   ArrowRightIcon
 } from 'lucide-react';
 
 interface DashboardStats {
   total_users: number;
   active_users: number;
+  pending_users?: number;
   inactive_users: number;
   total_flights: number;
   total_routes: number;
@@ -87,6 +89,29 @@ export function AdminDashboard() {
         <p className="py-10 text-center text-sm text-slate-400">Loading dashboard...</p>
       ) : stats ? (
         <>
+          {(stats.pending_users ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin/users')}
+              className="flex w-full items-center justify-between gap-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-left transition-colors hover:bg-amber-500/15"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300">
+                  <ClockIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-amber-700 dark:text-amber-200">
+                    {stats.pending_users} Account Registration{stats.pending_users === 1 ? '' : 's'} Waiting for Approval
+                  </p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Click to review and approve or reject new Pilot / Met Officer accounts.
+                  </p>
+                </div>
+              </div>
+              <ArrowRightIcon className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            </button>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {cards.map((card) => {
               const c = colorMap[card.color];

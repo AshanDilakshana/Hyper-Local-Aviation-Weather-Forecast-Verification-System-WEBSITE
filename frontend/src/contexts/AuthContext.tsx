@@ -4,6 +4,21 @@ import { API_BASE } from '../config/api';
 import type { AuthUser, Role } from '../types/auth';
 import { roleMeta } from '../types/auth';
 
+// Synchronously attach JWT Bearer token to all API requests (so initial mount fetches are authenticated)
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('aviation_auth_token');
+  const url = config.url || '';
+  const isOwnApi =
+    url.startsWith('/') ||
+    (API_BASE ? url.startsWith(API_BASE) : url.startsWith(window.location.origin));
+  if (token && isOwnApi && config.headers) {
+    if (!config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
 type SignInInput = {
   role: Role;
   name: string;
@@ -14,10 +29,24 @@ type SignInInput = {
   station?: string;
 };
 
+export type PendingUserInfo = {
+  username: string;
+  name: string;
+  role: Role;
+  email?: string;
+  organisation?: string;
+  station?: string;
+};
+
+export type SignUpResult = {
+  pendingApproval: boolean;
+  user: PendingUserInfo;
+};
+
 type AuthContextValue = {
   user: AuthUser | null;
   signIn: (input: SignInInput) => Promise<AuthUser>;
-  signUp: (input: SignInInput) => Promise<AuthUser>;
+  signUp: (input: SignInInput) => Promise<SignUpResult>;
   signOut: () => void;
   updateUser: (changes: Partial<AuthUser>) => Promise<void>;
   deactivateAccount: () => Promise<void>;
@@ -52,6 +81,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  // Auto-sign-out if backend rejects an expired/revoked JWT token with 401
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const status = error?.response?.status;
+        const reqUrl = String(error?.config?.url || '');
+        if (
+          status === 401 &&
+          !reqUrl.includes('/auth/login') &&
+          !reqUrl.includes('/auth/register')
+        ) {
+          setUser(null);
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => {
+      axios.interceptors.response.eject(interceptorId);
+    };
+  }, []);
+
   const signIn = useCallback(async (input: SignInInput) => {
     try {
       const response = await axios.post(`${API_BASE}/auth/login`, {
@@ -72,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         title: roleMeta[data.role as Role].title,
         reference: data.username,
         email: data.email || '',
-        phone: '+94 11 225 2721',
+        phone: data.phone || '+94 11 225 2721',
         organisation: data.organisation || '',
         station: data.station || ''
       };
@@ -81,15 +132,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return nextUser;
     } catch (error: any) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.detail || 'Authentication failed');
+        const detail = error.response.data.detail;
+        if (detail && typeof detail === 'object' && detail.code === 'PENDING_APPROVAL') {
+          const pendingErr: any = new Error(
+            detail.message || 'Your account is waiting for Administrator approval.'
+          );
+          pendingErr.code = 'PENDING_APPROVAL';
+          pendingErr.pendingUser = detail.user;
+          throw pendingErr;
+        }
+        throw new Error(typeof detail === 'string' ? detail : 'Authentication failed');
       }
       throw new Error('Network error during login. Ensure the backend server is running.');
     }
   }, []);
 
-  const signUp = useCallback(async (input: SignInInput) => {
+  const signUp = useCallback(async (input: SignInInput): Promise<SignUpResult> => {
     try {
-      await axios.post(`${API_BASE}/auth/register`, {
+      const response = await axios.post(`${API_BASE}/auth/register`, {
         username: input.reference,
         password: input.password,
         role: input.role,
@@ -98,28 +158,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         organisation: input.organisation,
         station: input.station
       });
-      return await signIn(input);
+      const data = response.data;
+      const pendingInfo: PendingUserInfo = {
+        username: data.username || input.reference,
+        name: data.name || input.name,
+        role: (data.role || input.role) as Role,
+        email: data.email || input.email || '',
+        organisation: data.organisation || input.organisation || '',
+        station: data.station || input.station || ''
+      };
+      if (data.approval_status === 'pending' || data.is_active === false) {
+        return { pendingApproval: true, user: pendingInfo };
+      }
+      await signIn(input);
+      return { pendingApproval: false, user: pendingInfo };
     } catch (error: any) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.detail || 'Registration failed');
+        const detail = error.response.data.detail;
+        throw new Error(typeof detail === 'string' ? detail : 'Registration failed');
       }
       throw new Error('Network error during registration. Ensure the backend server is running.');
     }
   }, [signIn]);
 
-  const signOut = useCallback(() => setUser(null), []);
+  const signOut = useCallback(() => {
+    const token = localStorage.getItem('aviation_auth_token');
+    if (token) {
+      const offlineUrl = `${API_BASE}/chat/offline?token=${encodeURIComponent(token)}`;
+      if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+        navigator.sendBeacon(offlineUrl);
+      } else {
+        axios.post(offlineUrl).catch(() => {});
+      }
+    }
+    setUser(null);
+  }, []);
 
   const updateUser = useCallback(async (changes: Partial<AuthUser>) => {
     const token = localStorage.getItem('aviation_auth_token');
-    await axios.put(`${API_BASE}/auth/profile`, changes, {
+    const safeChanges: Partial<AuthUser> = {};
+    if (changes.name !== undefined) safeChanges.name = changes.name;
+    if (changes.phone !== undefined) safeChanges.phone = changes.phone;
+    if (changes.organisation !== undefined) safeChanges.organisation = changes.organisation;
+    if (changes.station !== undefined) safeChanges.station = changes.station;
+
+    await axios.put(`${API_BASE}/auth/profile`, safeChanges, {
       headers: {
         Authorization: `Bearer ${token}`
       }
     });
     setUser((current) => {
       if (!current) return current;
-      const merged = { ...current, ...changes };
-      return { ...merged, initials: changes.name ? toInitials(changes.name) : merged.initials };
+      const merged = { ...current, ...safeChanges };
+      return { ...merged, initials: safeChanges.name ? toInitials(safeChanges.name) : merged.initials };
     });
   }, []);
 

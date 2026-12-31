@@ -8,3 +8,12 @@ export const API_BASE: string = envUrl
   : isDev
     ? 'http://localhost:8000'
     : '';
+
+export function getWsUrl(path: string): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  if (API_BASE) {
+    return `${API_BASE.replace(/^http/, 'ws')}${cleanPath}`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${cleanPath}`;
+}
