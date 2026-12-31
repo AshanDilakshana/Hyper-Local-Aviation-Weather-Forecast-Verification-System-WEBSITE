@@ -13,6 +13,7 @@ import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
+import { PendingApproval } from './pages/PendingApproval';
 import { PilotDashboard } from './pages/pilot/PilotDashboard';
 import { FlightPlanning } from './pages/pilot/FlightPlanning';
 import { BriefingReview } from './pages/pilot/BriefingReview';
@@ -33,6 +34,7 @@ export function App() {
           <Routes>
             <Route path="/sign-in" element={<SignIn />} />
             <Route path="/sign-up" element={<SignUp />} />
+            <Route path="/pending-approval" element={<PendingApproval />} />
             <Route
               element={
                 <RequireAuth>

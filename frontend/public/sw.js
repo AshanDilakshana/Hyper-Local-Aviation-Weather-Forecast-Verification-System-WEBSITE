@@ -1,7 +1,7 @@
 // Department of Meteorology, Sri Lanka — MET Aviation PWA Service Worker
 // Enables Desktop & Mobile App installation while keeping live weather/API data always fresh.
 
-const CACHE_NAME = 'met-aviation-shell-v1';
+const CACHE_NAME = 'met-aviation-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -39,6 +39,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/pilot/') ||
     url.pathname.startsWith('/admin/') ||
     url.pathname.startsWith('/logs') ||
+    url.pathname.startsWith('/chat') ||
+    url.pathname.startsWith('/ws') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/documents/') ||
     url.pathname.startsWith('/health');

@@ -27,7 +27,7 @@ type SidebarProps = {
 const forecasterNav = [
   { to: '/', label: 'Dashboard', Icon: LayoutDashboardIcon, end: true },
   { to: '/forecasting', label: 'Forecast Verification', Icon: CloudSunIcon, end: false },
-  { to: '/create-flight', label: 'Create Flight', Icon: PlaneTakeoffIcon, end: false },
+  { to: '/create-flight', label: 'Create Flight Document', Icon: PlaneTakeoffIcon, end: false },
   { to: '/maps', label: 'Forecast Maps', Icon: MapIcon, end: false },
   { to: '/logs', label: 'Activity Logs', Icon: ActivityIcon, end: false }
 ];

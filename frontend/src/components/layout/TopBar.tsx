@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { DownloadIcon, MenuIcon, RadioTowerIcon, ShieldCheckIcon, UserIcon } from 'lucide-react';
 import { STATION } from '../../data/weather';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePresenceChat } from '../../contexts/PresenceChatContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 type TopBarProps = {
@@ -16,6 +17,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function TopBar({ onMenuClick }: TopBarProps) {
   const { user } = useAuth();
+  const { myDutyStatus, setDutyStatus } = usePresenceChat();
   const navigate = useNavigate();
   const [time, setTime] = useState(new Date());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -94,6 +96,26 @@ export function TopBar({ onMenuClick }: TopBarProps) {
           >
             <DownloadIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Install App
+          </button>
+        )}
+
+        {user && (user.role === 'forecaster' || user.role === 'admin') && (
+          <button
+            type="button"
+            onClick={() => setDutyStatus(myDutyStatus === 'away' ? 'on_duty' : 'away')}
+            title="Click to toggle your live operational availability"
+            className={`hidden sm:inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              myDutyStatus === 'away'
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                myDutyStatus === 'away' ? 'bg-amber-400' : 'bg-emerald-500'
+              }`}
+            />
+            {myDutyStatus === 'away' ? 'Away' : 'On Duty'}
           </button>
         )}
 
