@@ -11,7 +11,13 @@ from backend.data.database import get_db
 from backend.data.models import User, SystemLogs
 from backend.api.schemas import UserCreate, UserLogin, UserUpdate, UserResponse
 
-SECRET_KEY = os.getenv("JWT_SECRET", "met_dept_sri_lanka_aviation_secret_change_me")
+_DEFAULT_SECRET = "met_dept_sri_lanka_aviation_secret_change_me"
+SECRET_KEY = os.getenv("JWT_SECRET", "").strip() or _DEFAULT_SECRET
+if SECRET_KEY == _DEFAULT_SECRET:
+    print(
+        "[SECURITY WARN] JWT_SECRET is not set in environment; using fallback development secret. "
+        "Set a strong random JWT_SECRET in .env before production deployment!"
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
@@ -63,12 +69,34 @@ def get_current_user(
     except JWTError:
         raise credentials_exception
 
-    user = db.query(User).filter(User.username == username).first()
+    user = (
+        db.query(User)
+        .filter(func.lower(User.username) == username.strip().lower())
+        .first()
+    )
     if user is None:
         raise credentials_exception
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Inactive user",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
+
+
+def require_roles(*allowed_roles: str):
+    allowed = {r.strip().lower() for r in allowed_roles}
+
+    def _checker(current_user: User = Depends(get_current_user)) -> User:
+        if (current_user.role or "").strip().lower() not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions for this operation.",
+            )
+        return current_user
+
+    return _checker
 
 
 @router.post("/register", response_model=UserResponse)
@@ -111,7 +139,8 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         email=user_in.email,
         organisation=user_in.organisation,
         station=user_in.station or "VCBI · Bandaranaike Intl.",
-        is_active=True,
+        is_active=False,
+        approval_status="pending",
     )
     db.add(user)
     db.commit()
@@ -121,7 +150,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         SystemLogs(
             level="INFO",
             component="Auth_Register",
-            message=f"New {user.role} account registered: {user.username} ({user.name}).",
+            message=f"New {user.role} access request pending admin approval: {user.username} ({user.name}).",
         )
     )
     db.commit()
@@ -139,9 +168,6 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
-    if not user.is_active:
-        raise HTTPException(status_code=400, detail="Account deactivated")
-
     if not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
@@ -149,6 +175,37 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=400, detail="User role does not match selected login role"
         )
+
+    approval = (user.approval_status or "approved").strip().lower()
+    if approval == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "PENDING_APPROVAL",
+                "message": "Your account is waiting for Administrator approval.",
+                "user": {
+                    "username": user.username,
+                    "name": user.name,
+                    "role": user.role,
+                    "email": user.email,
+                    "organisation": user.organisation,
+                    "station": user.station,
+                },
+            },
+        )
+
+    if approval == "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your access request was declined by the Administrator. Please contact the Department of Meteorology.",
+        )
+
+    if not user.is_active:
+        raise HTTPException(status_code=400, detail="Account deactivated")
+
+    user.last_seen_utc = datetime.utcnow()
+    user.duty_status = "on_duty"
+    db.commit()
 
     access_token = create_access_token(
         data={"sub": user.username, "role": user.role},
@@ -164,6 +221,7 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
             "role": user.role,
             "name": user.name,
             "email": user.email,
+            "phone": user.phone,
             "organisation": user.organisation,
             "station": user.station,
         },
@@ -183,6 +241,8 @@ def update_profile(
 ):
     if profile_data.name is not None:
         current_user.name = profile_data.name
+    if profile_data.phone is not None:
+        current_user.phone = profile_data.phone.strip()[:40]
     if profile_data.organisation is not None:
         current_user.organisation = profile_data.organisation
     if profile_data.station is not None:

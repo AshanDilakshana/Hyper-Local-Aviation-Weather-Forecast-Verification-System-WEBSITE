@@ -2,7 +2,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 
 from backend.data.database import get_db
-from backend.data.models import WeatherData, VerifiedForecast
+from backend.data.models import User, WeatherData, VerifiedForecast
+from backend.api.routers.auth_router import require_roles
 from backend.live_metar_fetcher import fetch_and_store_live_metar
 
 router = APIRouter(prefix="/api", tags=["Dashboard API"])
@@ -193,7 +194,7 @@ def get_verification_history(db: Session = Depends(get_db)):
 
 
 @router.post("/sync-now")
-def sync_now():
+def sync_now(current_user: User = Depends(require_roles("forecaster", "admin"))):
     """Trigger an immediate live METAR synchronization."""
     try:
         added = fetch_and_store_live_metar()

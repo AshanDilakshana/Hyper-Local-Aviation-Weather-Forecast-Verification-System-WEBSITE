@@ -19,6 +19,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from backend.data.database import engine, Base, SessionLocal, DATABASE_BACKEND
+from sqlalchemy import text
 from backend.data import models  # noqa: F401 - register ORM models
 from backend.data.models import User, RouteAlternatives, FlightTimeAndFlights
 from backend.api.routers import (
@@ -29,12 +30,62 @@ from backend.api.routers import (
     auth_router,
     admin_router,
     dashboard_router,
+    chat_router,
 )
 from backend.api.routers.auth_router import get_password_hash
 from backend.scheduler import start_scheduler
 
-# Create all database tables if they do not exist
+
+def ensure_presence_columns():
+    """
+    Safely adds presence tracking columns (last_seen_utc, duty_status) to existing
+    users tables in PostgreSQL (Supabase) or local SQLite without touching existing data.
+    """
+    try:
+        with engine.begin() as conn:
+            if DATABASE_BACKEND == "postgresql":
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_utc TIMESTAMP")
+                )
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN IF NOT EXISTS duty_status VARCHAR DEFAULT 'offline'"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR DEFAULT 'approved'"
+                    )
+                )
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR")
+                )
+            else:
+                cols = {
+                    row[1]
+                    for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()
+                }
+                if "last_seen_utc" not in cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_utc DATETIME"))
+                if "duty_status" not in cols:
+                    conn.execute(
+                        text("ALTER TABLE users ADD COLUMN duty_status VARCHAR DEFAULT 'offline'")
+                    )
+                if "approval_status" not in cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE users ADD COLUMN approval_status VARCHAR DEFAULT 'approved'"
+                        )
+                    )
+                if "phone" not in cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR"))
+    except Exception as exc:
+        print(f"[WARN] Presence column migration skipped or failed: {exc}")
+
+
+# Create all database tables if they do not exist, then ensure additive columns exist
 Base.metadata.create_all(bind=engine)
+ensure_presence_columns()
 
 
 def seed_initial_operational_data():
@@ -178,10 +229,17 @@ app.mount("/documents", StaticFiles(directory=DOCS_DIR), name="documents")
 FRONTEND_DIST_DIR = os.path.join(PROJECT_ROOT, "frontend", "dist")
 FRONTEND_INDEX_HTML = os.path.join(FRONTEND_DIST_DIR, "index.html")
 
+_cors_raw = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+).strip()
+_cors_origins = [o.strip() for o in _cors_raw.split(",") if o.strip()]
+_cors_wildcard = "*" in _cors_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=["*"] if _cors_wildcard else _cors_origins,
+    allow_credentials=not _cors_wildcard,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -222,6 +280,7 @@ app.include_router(pilot_router.router)
 app.include_router(auth_router.router)
 app.include_router(admin_router.router)
 app.include_router(dashboard_router.router)
+app.include_router(chat_router.router)
 
 # Mount Vite assets folder if present
 FRONTEND_ASSETS_DIR = os.path.join(FRONTEND_DIST_DIR, "assets")
