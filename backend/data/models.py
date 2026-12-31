@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, Float, String, DateTime, Boolean
+from sqlalchemy import Column, Integer, Float, String, DateTime, Boolean, ForeignKey
 from backend.data.database import Base
 
 
@@ -67,9 +67,13 @@ class User(Base):
     role = Column(String)  # 'forecaster', 'pilot', or 'admin'
     name = Column(String)
     email = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
     organisation = Column(String, nullable=True)
     station = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
+    approval_status = Column(String, default="approved")  # 'pending', 'approved', 'rejected'
+    last_seen_utc = Column(DateTime, nullable=True, index=True)
+    duty_status = Column(String, default="offline")  # 'on_duty', 'away', 'offline'
 
 
 class RouteAlternatives(Base):
@@ -101,3 +105,27 @@ class PilotFlightPlan(Base):
     departure_time = Column(DateTime)
     duration_mins = Column(Integer)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ChatThread(Base):
+    __tablename__ = "chat_threads"
+
+    id = Column(Integer, primary_key=True, index=True)
+    thread_type = Column(String, index=True)  # 'pilot_met' or 'met_admin'
+    initiator_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    assigned_officer_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    flight_no = Column(String, nullable=True)
+    status = Column(String, default="open")  # 'open' or 'resolved'
+    created_at_utc = Column(DateTime, default=datetime.utcnow)
+    updated_at_utc = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    thread_id = Column(Integer, ForeignKey("chat_threads.id"), index=True, nullable=False)
+    sender_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    body = Column(String(1000), nullable=False)
+    is_read = Column(Boolean, default=False)
+    created_at_utc = Column(DateTime, default=datetime.utcnow, index=True)

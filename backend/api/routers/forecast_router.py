@@ -6,12 +6,15 @@ from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
 from sqlalchemy.orm import Session
 
 from backend.data.database import get_db
-from backend.data.models import SystemLogs, VerifiedForecast
+from backend.data.models import SystemLogs, User, VerifiedForecast
+from backend.api.routers.auth_router import get_current_user, require_roles
 from backend.api.schemas import VerifiedForecastRequest, VerifiedForecastBulkRequest
 from backend.api.physics_utils import (
     calculate_relative_humidity,
     calculate_runway_wind_components,
 )
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB limit for CSV/Excel uploads
 
 router = APIRouter(
     prefix="/forecasts",
@@ -43,7 +46,9 @@ def _compute_wind_components_if_missing(req: VerifiedForecastRequest):
 
 @router.post("/verify")
 def create_verified_forecast(
-    req: VerifiedForecastRequest, db: Session = Depends(get_db)
+    req: VerifiedForecastRequest,
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+    db: Session = Depends(get_db),
 ):
     target_dt = _parse_iso_naive(req.target_time)
     created_dt = _parse_iso_naive(req.created_at) if req.created_at else datetime.utcnow()
@@ -88,7 +93,10 @@ def create_verified_forecast(
 
 @router.put("/verify/{id}")
 def update_verified_forecast(
-    id: int, req: VerifiedForecastRequest, db: Session = Depends(get_db)
+    id: int,
+    req: VerifiedForecastRequest,
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+    db: Session = Depends(get_db),
 ):
     vf = db.query(VerifiedForecast).filter(VerifiedForecast.id == id).first()
     if not vf:
@@ -131,7 +139,10 @@ def update_verified_forecast(
 
 
 @router.get("/verified/latest")
-def get_latest_verified_forecast(db: Session = Depends(get_db)):
+def get_latest_verified_forecast(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     record = db.query(VerifiedForecast).order_by(VerifiedForecast.id.desc()).first()
     if not record:
         raise HTTPException(status_code=404, detail="No verified forecasts found")
@@ -139,7 +150,11 @@ def get_latest_verified_forecast(db: Session = Depends(get_db)):
 
 
 @router.get("/recent-verified")
-def get_recent_verified_forecasts(limit: int = 12, db: Session = Depends(get_db)):
+def get_recent_verified_forecasts(
+    limit: int = 12,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     return (
         db.query(VerifiedForecast)
         .order_by(VerifiedForecast.id.desc())
@@ -149,13 +164,21 @@ def get_recent_verified_forecasts(limit: int = 12, db: Session = Depends(get_db)
 
 
 @router.post("/upload-csv")
-async def upload_csv_forecasts(file: UploadFile = File(...)):
+async def upload_csv_forecasts(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+):
     if not file.filename or not file.filename.lower().endswith((".csv", ".xlsx", ".xls")):
         raise HTTPException(
             status_code=400, detail="Only CSV or Excel files are allowed."
         )
 
     contents = await file.read()
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Uploaded file exceeds the 5 MB maximum size limit.",
+        )
     try:
         if file.filename.lower().endswith(".csv"):
             df = pd.read_csv(io.BytesIO(contents))
@@ -254,7 +277,9 @@ async def upload_csv_forecasts(file: UploadFile = File(...)):
 
 @router.post("/bulk-verify")
 def bulk_verify_forecasts(
-    req: VerifiedForecastBulkRequest, db: Session = Depends(get_db)
+    req: VerifiedForecastBulkRequest,
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+    db: Session = Depends(get_db),
 ):
     for forecast in req.forecasts:
         target_dt = _parse_iso_naive(forecast.target_time)

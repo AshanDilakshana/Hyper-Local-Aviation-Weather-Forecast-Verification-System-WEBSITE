@@ -28,6 +28,7 @@ class UserCreate(BaseModel):
     role: str
     name: str
     email: Optional[str] = None
+    phone: Optional[str] = None
     organisation: Optional[str] = None
     station: Optional[str] = None
 
@@ -59,5 +60,8 @@ class UserResponse(BaseModel):
     role: str
     name: str
     email: Optional[str] = None
+    phone: Optional[str] = None
     organisation: Optional[str] = None
     station: Optional[str] = None
+    is_active: bool = True
+    approval_status: str = "approved"

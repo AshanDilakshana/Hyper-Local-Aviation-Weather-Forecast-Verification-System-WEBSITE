@@ -121,7 +121,7 @@ def start_scheduler():
     - Startup METAR sync 5 seconds after server launch
     - Daily cleanup of system logs (30-day retention) and temp weather maps (1-day retention)
     """
-    scheduler = BackgroundScheduler()
+    scheduler = BackgroundScheduler(timezone="UTC")
 
     scheduler.add_job(
         smart_live_metar_fetch,

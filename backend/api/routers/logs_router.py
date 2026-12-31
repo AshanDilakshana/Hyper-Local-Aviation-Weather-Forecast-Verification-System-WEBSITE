@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.data.database import get_db
-from backend.data.models import SystemLogs
+from backend.data.models import SystemLogs, User
+from backend.api.routers.auth_router import get_current_user, require_roles
 
 router = APIRouter(
     prefix="/logs",
@@ -72,18 +73,20 @@ def ensure_seed_logs(db: Session):
 @router.get("")
 @router.get("/")
 def get_system_logs(
-    role: str = Query(
-        "forecaster", description="Role of requesting user: forecaster, pilot, or admin"
+    role: Optional[str] = Query(
+        None, description="Deprecated query hint; role is enforced from JWT"
     ),
     level: Optional[str] = Query(None, description="Filter by log level"),
-    limit: int = Query(50, description="Max logs to return"),
+    limit: int = Query(50, ge=1, le=500, description="Max logs to return"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     ensure_seed_logs(db)
 
     query = db.query(SystemLogs)
 
-    if role.lower() == "pilot":
+    # Always enforce role scoping from verified JWT (never trust client query param)
+    if (current_user.role or "").strip().lower() == "pilot":
         query = query.filter(
             (SystemLogs.component.ilike("Pilot_%"))
             | (SystemLogs.component.ilike("Flight_%"))
@@ -115,14 +118,18 @@ def get_system_logs(
 
 @router.post("")
 @router.post("/")
-def create_log(log_data: LogCreate, db: Session = Depends(get_db)):
+def create_log(
+    log_data: LogCreate,
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+    db: Session = Depends(get_db),
+):
     try:
         new_log = SystemLogs(
             timestamp_utc=datetime.utcnow(),
-            level=log_data.level.upper(),
-            component=log_data.component,
-            message=log_data.message,
-            details=log_data.details,
+            level=(log_data.level or "INFO").upper()[:16],
+            component=(log_data.component or "System")[:80],
+            message=(log_data.message or "")[:500],
+            details=log_data.details[:2000] if log_data.details else None,
         )
         db.add(new_log)
         db.commit()

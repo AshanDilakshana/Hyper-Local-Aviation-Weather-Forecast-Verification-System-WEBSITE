@@ -17,7 +17,9 @@ from backend.data.models import (
     RouteAlternatives,
     FlightTimeAndFlights,
     PilotFlightPlan,
+    User,
 )
+from backend.api.routers.auth_router import get_current_user
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -142,7 +144,15 @@ def draw_page_border(canvas, doc):
     canvas.restoreState()
 
 
-router = APIRouter(prefix="/pilot", tags=["Pilot Flight Planning & Briefing"])
+router = APIRouter(
+    prefix="/pilot",
+    tags=["Pilot Flight Planning & Briefing"],
+    dependencies=[Depends(get_current_user)],
+)
+
+_PREVIEW_FILENAME_RE = re.compile(
+    r"^preview_[A-Za-z0-9_-]+_[A-Z0-9]+_[A-Z0-9]+_[0-9a-f-]+\.pdf$"
+)
 
 DATA_DIR = os.path.join(BACKEND_DIR, "data")
 DOCS_DIR = os.path.join(DATA_DIR, "documents")
@@ -972,7 +982,10 @@ def generate_briefing_pdf(
 
 @router.post("/flight-plan")
 def create_flight_plan(
-    req: FlightPlanRequest, request: Request, db: Session = Depends(get_db)
+    req: FlightPlanRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     try:
         dep_dt = datetime.fromisoformat(req.departure_time).replace(tzinfo=None)
@@ -1053,18 +1066,32 @@ def create_flight_plan(
         taf_text = fetch_tafs(airports_list)
 
         doc_id = str(uuid.uuid4())
-        pilot_ref = req.pilot_reference if req.pilot_reference else "guest"
+        # Always bind briefing documents to the authenticated user (prevents IDOR spoofing)
+        pilot_ref = current_user.username
         safe_pilot_ref = "".join(
             [c for c in pilot_ref if c.isalnum() or c in ("-", "_")]
         )
 
         if not req.preview_only and req.preview_url:
-            preview_filename = req.preview_url.split("/")[-1]
-            old_filepath = os.path.join(DOCS_DIR, preview_filename)
+            preview_filename = os.path.basename(
+                req.preview_url.replace("\\", "/").split("?")[0]
+            )
+            if not _PREVIEW_FILENAME_RE.match(
+                preview_filename
+            ) or not preview_filename.startswith(f"preview_{safe_pilot_ref}_"):
+                raise HTTPException(
+                    status_code=400, detail="Invalid or unauthorized preview document reference."
+                )
+            docs_real = os.path.realpath(DOCS_DIR)
+            old_filepath = os.path.realpath(os.path.join(DOCS_DIR, preview_filename))
+            if not old_filepath.startswith(docs_real + os.sep):
+                raise HTTPException(status_code=400, detail="Invalid preview document path.")
             if os.path.exists(old_filepath):
                 filename = preview_filename.replace("preview_", "briefing_", 1)
-                filepath = os.path.join(DOCS_DIR, filename)
-                os.rename(old_filepath, filepath)
+                filepath = os.path.realpath(os.path.join(DOCS_DIR, filename))
+                if not filepath.startswith(docs_real + os.sep):
+                    raise HTTPException(status_code=400, detail="Invalid output document path.")
+                os.replace(old_filepath, filepath)
             else:
                 raise HTTPException(
                     status_code=404, detail="Preview document not found or expired."
@@ -1109,7 +1136,7 @@ def create_flight_plan(
         if not req.preview_only:
             try:
                 new_plan = PilotFlightPlan(
-                    pilot_reference=req.pilot_reference,
+                    pilot_reference=pilot_ref,
                     flight_no=req.flight_no,
                     departure=req.departure.upper(),
                     destination=req.destination.upper(),
@@ -1142,10 +1169,14 @@ def create_flight_plan(
 
 
 @router.get("/last-flight-plan")
-def get_last_flight_plan(pilot_reference: str, db: Session = Depends(get_db)):
+def get_last_flight_plan(
+    pilot_reference: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     plan = (
         db.query(PilotFlightPlan)
-        .filter(PilotFlightPlan.pilot_reference == pilot_reference)
+        .filter(PilotFlightPlan.pilot_reference == current_user.username)
         .order_by(PilotFlightPlan.created_at.desc())
         .first()
     )
@@ -1153,10 +1184,14 @@ def get_last_flight_plan(pilot_reference: str, db: Session = Depends(get_db)):
 
 
 @router.get("/flight-plans")
-def get_flight_plans(pilot_reference: str, db: Session = Depends(get_db)):
+def get_flight_plans(
+    pilot_reference: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     return (
         db.query(PilotFlightPlan)
-        .filter(PilotFlightPlan.pilot_reference == pilot_reference)
+        .filter(PilotFlightPlan.pilot_reference == current_user.username)
         .order_by(PilotFlightPlan.created_at.desc())
         .limit(50)
         .all()
@@ -1275,12 +1310,14 @@ def get_flight_info_by_time(
 
 
 @router.get("/my-documents")
-def get_my_documents(pilot_reference: str, request: Request):
-    if not pilot_reference:
-        return []
-
+def get_my_documents(
+    request: Request,
+    pilot_reference: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+):
+    effective_ref = current_user.username
     safe_pilot_ref = "".join(
-        [c for c in pilot_reference if c.isalnum() or c in ("-", "_")]
+        [c for c in effective_ref if c.isalnum() or c in ("-", "_")]
     )
     prefix = f"briefing_{safe_pilot_ref}_"
     base_url = str(request.base_url).rstrip("/")
@@ -1290,20 +1327,20 @@ def get_my_documents(pilot_reference: str, request: Request):
         for f in os.listdir(DOCS_DIR):
             if f.startswith(prefix) and f.endswith(".pdf"):
                 filepath = os.path.join(DOCS_DIR, f)
-                created_time = datetime.fromtimestamp(os.path.getctime(filepath))
+                created_time = datetime.utcfromtimestamp(os.path.getctime(filepath))
                 parts = f.replace(".pdf", "").split("_")
 
                 departure = parts[2] if len(parts) >= 5 else "Unknown"
                 destination = parts[3] if len(parts) >= 5 else "Unknown"
 
-                is_expired = datetime.now() > (created_time + timedelta(hours=12))
+                is_expired = datetime.utcnow() > (created_time + timedelta(hours=12))
                 status_val = "Expired" if is_expired else "Valid"
                 ref = f.replace(".pdf", "")
 
                 docs_by_ref[ref] = {
                     "reference": ref,
                     "route": f"{departure} → {destination}",
-                    "forecastDate": created_time.strftime("%d %b %Y %H:%M"),
+                    "forecastDate": created_time.strftime("%d %b %Y %H:%M UTC"),
                     "status": status_val,
                     "url": f"{base_url}/documents/{f}",
                     "_sort_ts": created_time.timestamp(),

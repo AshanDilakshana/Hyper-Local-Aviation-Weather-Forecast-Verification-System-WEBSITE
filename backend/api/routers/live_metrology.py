@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.data.database import SessionLocal
-from backend.data.models import WeatherData
+from backend.data.models import User, WeatherData
+from backend.api.routers.auth_router import require_roles
 from backend.live_metar_fetcher import fetch_and_store_live_metar
 from backend.api.physics_utils import (
     calculate_pressure_altitude,
@@ -186,7 +187,9 @@ def get_live_aviation_metrics(
 
 
 @router.post("/sync")
-def force_sync_weather():
+def force_sync_weather(
+    current_user: User = Depends(require_roles("forecaster", "admin")),
+):
     """
     Manually triggers an immediate fetch of live METAR observations from aviationweather.gov.
     """
