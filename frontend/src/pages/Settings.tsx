@@ -6,22 +6,58 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 
+const SETTINGS_STORAGE_KEY = 'met_aviation_settings_v1';
+
+const defaultSettings = {
+  units: { temperature: '°C', wind: 'kt', pressure: 'hPa' },
+  refresh: '30 min',
+  alerts: {
+    thresholds: true,
+    briefingApproval: true,
+    dataOutage: true,
+    digest: false
+  }
+};
+
+function loadSavedSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return defaultSettings;
+    const parsed = JSON.parse(raw);
+    return {
+      units: { ...defaultSettings.units, ...(parsed.units || {}) },
+      refresh: parsed.refresh || defaultSettings.refresh,
+      alerts: { ...defaultSettings.alerts, ...(parsed.alerts || {}) }
+    };
+  } catch {
+    return defaultSettings;
+  }
+}
+
 export function Settings() {
   const { theme, setTheme } = useTheme();
   const { user } = useAuth();
   const isPilot = user?.role === 'pilot';
 
-  const [units, setUnits] = useState({ temperature: '°C', wind: 'kt', pressure: 'hPa' });
-  const [refresh, setRefresh] = useState('30 min');
-  const [alerts, setAlerts] = useState({
-    thresholds: true,
-    briefingApproval: true,
-    dataOutage: true,
-    digest: false
-  });
+  const initial = loadSavedSettings();
+  const [units, setUnits] = useState(initial.units);
+  const [refresh, setRefresh] = useState(initial.refresh);
+  const [alerts, setAlerts] = useState(initial.alerts);
   const [saved, setSaved] = useState(false);
 
   const markDirty = () => setSaved(false);
+
+  const handleSavePreferences = () => {
+    try {
+      localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({ units, refresh, alerts })
+      );
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -194,7 +230,7 @@ export function Settings() {
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => setSaved(true)}
+            onClick={handleSavePreferences}
             className="rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-sky-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
           >
             Save preferences

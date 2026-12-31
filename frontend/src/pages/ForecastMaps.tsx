@@ -46,8 +46,7 @@ const windTimes = [
 
 const sigwxLevels = [
   { id: 'hi', name: 'High Level (FL250 - FL630)' },
-  { id: 'mid', name: 'Mid Level (FL100 - FL450)' },
-  { id: 'lo', name: 'Low Level (Surface - FL240)' }
+  { id: 'mid', name: 'Mid Level (FL100 - FL450)' }
 ];
 
 const sigwxRegionsHi = [
@@ -117,7 +116,7 @@ export function ForecastMaps() {
       if (sigLevel === 'mid') {
         return `https://aviationweather.gov/data/products/fax/F24_sigwx_mid_${sigRegion}.gif`;
       }
-      return 'https://aviationweather.gov/data/products/fax/sigwx_lo_us.gif';
+      return `https://aviationweather.gov/data/products/fax/F24_sigwx_hi_${sigRegion}.gif`;
     }
     return `https://aviationweather.gov/data/products/fax/F${gfaTime}_canfa_${gfaType}_${gfaRegion}.gif`;
   };
@@ -365,7 +364,7 @@ export function ForecastMaps() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
                 1. Select Altitude Level
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {sigwxLevels.map((lvl) => {
                   const isActive = lvl.id === sigLevel;
                   return (
@@ -377,8 +376,7 @@ export function ForecastMaps() {
                         setZoomLevel(1);
                         setSigLevel(lvl.id);
                         if (lvl.id === 'hi') setSigRegion('e');
-                        else if (lvl.id === 'mid') setSigRegion('seas');
-                        else setSigRegion('us');
+                        else setSigRegion('seas');
                       }}
                       className={`rounded-lg border p-3 text-left transition-all ${
                         isActive
@@ -513,7 +511,7 @@ export function ForecastMaps() {
               {imgLoading && <RefreshCwIcon className="h-4 w-4 animate-spin text-accent-soft" />}
             </div>
             <p className="mt-1 text-xs font-mono text-slate-400 truncate max-w-xl">
-              Source: <code className="text-sky-300">{chartUrl}</code>
+              Source: <code className="text-sky-700 dark:text-sky-300">{chartUrl}</code>
             </p>
           </div>
 

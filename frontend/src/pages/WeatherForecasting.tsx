@@ -26,7 +26,10 @@ const formatAviationTime = (dateNum: number, timeStr: string) => {
 
 const formatIsoToAviationTime = (isoString: string) => {
   if (!isoString) return '--';
-  const d = new Date(isoString);
+  const normalized =
+    isoString.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(isoString) ? isoString : `${isoString}Z`;
+  const d = new Date(normalized);
+  if (isNaN(d.getTime())) return isoString;
   const dd = d.getUTCDate().toString().padStart(2, '0');
   const hh = d.getUTCHours().toString().padStart(2, '0');
   const mm = d.getUTCMinutes().toString().padStart(2, '0');

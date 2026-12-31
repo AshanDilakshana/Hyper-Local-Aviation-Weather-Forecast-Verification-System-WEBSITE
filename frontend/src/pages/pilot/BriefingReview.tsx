@@ -41,7 +41,17 @@ export function BriefingReview() {
           setBriefing([
             { label: 'Departure aerodrome', value: `VCBI · ${data.clouds || 'NSC'} · ${data.wind_dir ?? '--'}°/${data.wind_speed_kts ?? '--'} kt` },
             { label: 'Pressure / Humidity', value: `${data.qnh_hpa ?? '-'} hPa · ${data.rh_percent ?? '-'}% RH` },
-            { label: 'Valid time (UTC)', value: data.target_time ? new Date(data.target_time).toUTCString() : '--' },
+            {
+              label: 'Valid time (UTC)',
+              value: data.target_time
+                ? (() => {
+                    const raw = String(data.target_time);
+                    const iso = raw.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}Z`;
+                    const d = new Date(iso);
+                    return isNaN(d.getTime()) ? raw : d.toUTCString();
+                  })()
+                : '--'
+            },
             { label: 'Duty Meteorologist Remarks', value: data.remarks || 'No significant operational hazards reported' }
           ]);
         }
