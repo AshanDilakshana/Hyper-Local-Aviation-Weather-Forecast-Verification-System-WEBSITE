@@ -46,6 +46,10 @@ export function SignIn() {
       });
       navigate(state?.from ?? roleMeta[role].home, { replace: true });
     } catch (err: any) {
+      if (err?.code === 'PENDING_APPROVAL') {
+        navigate('/pending-approval', { state: err.pendingUser, replace: true });
+        return;
+      }
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setSubmitting(false);

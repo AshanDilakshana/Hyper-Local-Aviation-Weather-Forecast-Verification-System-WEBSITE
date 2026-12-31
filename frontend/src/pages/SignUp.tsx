@@ -40,7 +40,7 @@ export function SignUp() {
     setSubmitting(true);
 
     try {
-      await signUp({
+      const result = await signUp({
         role,
         name: name.trim(),
         reference: reference.trim(),
@@ -48,7 +48,11 @@ export function SignUp() {
         email: email.trim(),
         organisation: organisation.trim() || (role === 'forecaster' ? 'Department of Meteorology' : 'Airline Operator')
       });
-      navigate(roleMeta[role].home, { replace: true });
+      if (result.pendingApproval) {
+        navigate('/pending-approval', { state: result.user, replace: true });
+      } else {
+        navigate(roleMeta[role].home, { replace: true });
+      }
     } catch (err: any) {
       setError(err.message || 'Registration failed.');
     } finally {

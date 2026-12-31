@@ -20,6 +20,7 @@ export function Profile() {
   if (!user) return null;
 
   const isPilot = user.role === 'pilot';
+  const idLabel = isPilot ? 'Licence number' : user.role === 'admin' ? 'Admin ID' : 'Met Officer ID';
   const set = (key: keyof typeof form) => (value: string) => {
     setForm((previous) => ({ ...previous, [key]: value }));
     setSaved(false);
@@ -29,7 +30,12 @@ export function Profile() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      await updateUser(form);
+      await updateUser({
+        name: form.name,
+        phone: form.phone,
+        organisation: form.organisation,
+        station: form.station
+      });
       setSaved(true);
       setError('');
     } catch (err: any) {
@@ -93,16 +99,23 @@ export function Profile() {
               disabled
               className="mt-2 block w-full rounded-lg border border-line-strong bg-panel px-3 py-2 text-sm text-slate-500 opacity-70 cursor-not-allowed"
             />
-            <p className="mt-1 text-[11px] text-slate-500">Contact IT support to change your official email address.</p>
+            <p className="mt-1 text-[11px] text-slate-500">Contact Admin to change your official email address.</p>
           </div>
 
           <TextField id="profile-phone" label="Contact number" value={form.phone} onChange={set('phone')} />
-          <TextField
-            id="profile-reference"
-            label={isPilot ? 'Licence number' : 'Met Officer ID'}
-            value={form.reference}
-            onChange={set('reference')}
-          />
+          <div>
+            <label htmlFor="profile-reference" className="block text-xs font-semibold text-slate-400">
+              {idLabel}
+            </label>
+            <input
+              id="profile-reference"
+              type="text"
+              value={user.reference}
+              disabled
+              className="mt-2 block w-full rounded-lg border border-line-strong bg-panel px-3 py-2 text-sm font-mono text-slate-500 opacity-70 cursor-not-allowed"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">Contact Admin to change your {idLabel}.</p>
+          </div>
 
           <TextField
             id="profile-organisation"
